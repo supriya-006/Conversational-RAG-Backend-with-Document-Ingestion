@@ -34,12 +34,17 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     engine = build_engine(settings.database_url)
     await create_tables(engine)
 
-    openai_client = AsyncOpenAI(api_key=settings.openai_api_key.get_secret_value())
+    openai_client = AsyncOpenAI(
+        api_key=settings.llm_api_key.get_secret_value(),
+        base_url=settings.llm_base_url,
+    )
     qdrant_client = AsyncQdrantClient(url=settings.qdrant_url)
     redis_client: Redis = Redis.from_url(settings.redis_url, decode_responses=True)
 
     llm = OpenAIChatModel(openai_client, settings.llm_model)
-    embedder = OpenAIEmbedder(openai_client, settings.embedding_model)
+    embedder = OpenAIEmbedder(
+        openai_client, settings.embedding_model, settings.embedding_dimensions
+    )
     vectors = VectorService(
         qdrant_client, settings.qdrant_collection, settings.embedding_dimensions
     )

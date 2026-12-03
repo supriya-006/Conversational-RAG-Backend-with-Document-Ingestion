@@ -1,7 +1,9 @@
 import pymupdf
+import pytest
 from httpx import AsyncClient
 
 from app.api.deps import Container
+from app.services.vector_service import VectorService
 from tests.conftest import HashingEmbedder
 
 _TEXT = (
@@ -92,3 +94,13 @@ async def test_chunks_are_searchable_and_deletable(
     assert (await client.delete(f"/documents/{document_id}")).status_code == 204
     assert await vectors.search(query, top_k=3, min_score=0.0) == []
     assert (await client.delete(f"/documents/{document_id}")).status_code == 404
+
+
+async def test_startup_rejects_mismatched_collection_dimensions(
+    container: Container,
+) -> None:
+    vectors = container.documents._vectors
+    mismatched = VectorService(vectors._client, vectors._collection, dimensions=999)
+
+    with pytest.raises(RuntimeError, match="999"):
+        await mismatched.ensure_collection()

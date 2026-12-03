@@ -16,9 +16,10 @@ class Embedder(Protocol):
 
 
 class OpenAIEmbedder:
-    def __init__(self, client: AsyncOpenAI, model: str) -> None:
+    def __init__(self, client: AsyncOpenAI, model: str, dimensions: int) -> None:
         self._client = client
         self._model = model
+        self._dimensions = dimensions
 
     async def embed(self, texts: Sequence[str]) -> list[list[float]]:
         vectors: list[list[float]] = []
@@ -26,11 +27,12 @@ class OpenAIEmbedder:
             batch = list(texts[start : start + _BATCH_SIZE])
             try:
                 response = await self._client.embeddings.create(
-                    model=self._model, input=batch
+                    model=self._model, input=batch, dimensions=self._dimensions
                 )
             except OpenAIError as error:
                 logger.error("OpenAI request failed: %s", error)
                 raise UpstreamServiceError("The embedding request failed.") from error
-            ordered = sorted(response.data, key=lambda item: item.index)
-            vectors.extend(item.embedding for item in ordered)
+            # Providers return items in input order; `index` is not reliably
+            # populated by every OpenAI-compatible API, so don't depend on it.
+            vectors.extend(item.embedding for item in response.data)
         return vectors

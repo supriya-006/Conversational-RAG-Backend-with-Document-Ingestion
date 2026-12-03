@@ -39,6 +39,7 @@ class VectorService:
 
     async def ensure_collection(self) -> None:
         if await self._client.collection_exists(self._collection):
+            await self._check_dimensions()
             return
         await self._client.create_collection(
             collection_name=self._collection,
@@ -51,6 +52,17 @@ class VectorService:
             field_name="document_id",
             field_schema=qm.PayloadSchemaType.KEYWORD,
         )
+
+    async def _check_dimensions(self) -> None:
+        info = await self._client.get_collection(self._collection)
+        params = info.config.params.vectors
+        size = params.size if isinstance(params, qm.VectorParams) else None
+        if size is not None and size != self._dimensions:
+            raise RuntimeError(
+                f"Qdrant collection '{self._collection}' has {size}-dimensional "
+                f"vectors but EMBEDDING_DIMENSIONS is {self._dimensions}. Use a "
+                "new QDRANT_COLLECTION or delete the old one."
+            )
 
     async def upsert_chunks(
         self,
