@@ -17,7 +17,7 @@ FastAPI backend with two parts:
 | Vector store   | Qdrant                                   |
 | Chat memory    | Redis (capped list per session, TTL)     |
 | Metadata / bookings | SQLAlchemy 2 async + SQLite (swap via `DATABASE_URL`) |
-| LLM / embeddings | OpenAI (`gpt-4o-mini`, `text-embedding-3-small`) |
+| LLM / embeddings | Any OpenAI-compatible API via the `openai` SDK; verified with Gemini (`gemini-3.5-flash-lite`, `gemini-embedding-001`, 768 dims) |
 
 ## Layout
 
@@ -36,12 +36,19 @@ tests/        pytest suite (no network needed)
 ## Running
 
 ```bash
-cp .env.example .env          # add your OPENAI_API_KEY
+cp .env.example .env          # add your LLM_API_KEY (Gemini or OpenAI)
 docker compose up -d          # Qdrant + Redis
 python -m venv venv && source venv/bin/activate
 pip install -r requirements.txt
 uvicorn app.main:app --reload
 ```
+
+To use OpenAI instead, leave `LLM_BASE_URL` empty and set
+`LLM_MODEL=gpt-4o-mini`, `EMBEDDING_MODEL=text-embedding-3-small`,
+`EMBEDDING_DIMENSIONS=1536`. If you change embedding model or dimensions, use a
+new `QDRANT_COLLECTION`; the app refuses to start on a vector-size mismatch.
+
+Note: variables already exported in your shell override `.env`.
 
 Interactive docs: http://localhost:8000/docs
 
