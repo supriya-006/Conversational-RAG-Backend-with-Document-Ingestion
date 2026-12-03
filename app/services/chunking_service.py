@@ -1,0 +1,81 @@
+
+def fixed_size_chunking(
+    text: str,
+    chunk_size: int = 500,
+    overlap: int = 100
+) -> list[str]:
+    """Split text into fixed-size overlapping chunks."""
+
+    if chunk_size <= 0:
+        raise ValueError("Chunk size must be positive.")
+
+    if overlap < 0 or overlap >= chunk_size:
+        raise ValueError("Overlap must be smaller than chunk size.")
+
+    chunks = []
+    start = 0
+
+    while start < len(text):
+        end = start + chunk_size
+        chunk = text[start:end].strip()
+
+        if chunk:
+            chunks.append(chunk)
+
+        start += chunk_size - overlap
+
+    return chunks
+
+
+def recursive_chunking(
+    text: str,
+    chunk_size: int = 500
+) -> list[str]:
+    """Split text while preserving natural text boundaries."""
+
+    if chunk_size <= 0:
+        raise ValueError("Chunk size must be positive.")
+
+    separators = ["\n\n", "\n", ". ", " ", ""]
+
+    def split_text(content: str, level: int) -> list[str]:
+        if len(content) <= chunk_size:
+            return [content] if content.strip() else []
+
+        separator = separators[level]
+
+        if not separator:
+            return [
+                content[i:i + chunk_size]
+                for i in range(0, len(content), chunk_size)
+            ]
+
+        parts = content.split(separator)
+        chunks = []
+        current = ""
+
+        for part in parts:
+            candidate = (
+                current + separator + part if current else part
+            )
+
+            if len(candidate) <= chunk_size:
+                current = candidate
+            else:
+                if current:
+                    chunks.append(current)
+
+                if len(part) > chunk_size:
+                    chunks.extend(
+                        split_text(part, level + 1)
+                    )
+                    current = ""
+                else:
+                    current = part
+
+        if current:
+            chunks.append(current)
+
+        return chunks
+
+    return split_text(text, 0)
