@@ -1,77 +1,56 @@
+from typing import Annotated
 
-from typing import Literal
+from fastapi import APIRouter, Depends, File, Form, Response, UploadFile, status
+from sqlalchemy.ext.asyncio import AsyncSession
 
-from fastapi import APIRouter, File, Form, HTTPException, UploadFile
-
-from app.utils.file_extractor import extract_text
-from app.services.chunking_service import (
-    fixed_size_chunking,
-    recursive_chunking,
-)
+from app.api.deps import Container, get_container, get_db
+from app.core.exceptions import UnsupportedFileTypeError
+from app.schemas.ingestion import DocumentResponse
+from app.services.chunking_service import ChunkStrategy
 
 router = APIRouter(prefix="/documents", tags=["Document Ingestion"])
 
 
-@router.post("/upload")
+@router.post(
+    "/upload",
+    response_model=DocumentResponse,
+    status_code=status.HTTP_201_CREATED,
+)
 async def upload_document(
-    file: UploadFile = File(...),
-    chunk_strategy: Literal["fixed", "recursive"] = Form("fixed"),
-):
-    """Upload a PDF or TXT file and generate text chunks."""
+    file: Annotated[UploadFile, File(description="A .pdf or .txt file")],
+    chunk_strategy: Annotated[
+        ChunkStrategy,
+        Form(description="'fixed' (sliding window) or 'recursive' (boundary-aware)"),
+    ] = "fixed",
+    container: Container = Depends(get_container),
+    db: AsyncSession = Depends(get_db),
+) -> DocumentResponse:
+    """Extract text, chunk it, embed the chunks and index them in Qdrant."""
 
     if not file.filename:
-        raise HTTPException(
-            status_code=400,
-            detail="Filename is required."
-        )
+        raise UnsupportedFileTypeError("Filename is required.")
 
-    if not file.filename.lower().endswith((".pdf", ".txt")):
-        raise HTTPException(
-            status_code=400,
-            detail="Only PDF and TXT files are supported."
-        )
+    content = await file.read()
+    document = await container.documents.ingest(
+        db, file.filename, content, chunk_strategy
+    )
+    return DocumentResponse.model_validate(document)
 
-    try:
-        content = await file.read()
 
-        if not content:
-            raise HTTPException(
-                status_code=400,
-                detail="Uploaded file is empty."
-            )
+@router.get("", response_model=list[DocumentResponse])
+async def list_documents(
+    container: Container = Depends(get_container),
+    db: AsyncSession = Depends(get_db),
+) -> list[DocumentResponse]:
+    documents = await container.documents.list_documents(db)
+    return [DocumentResponse.model_validate(item) for item in documents]
 
-        if len(content) > 10 * 1024 * 1024:
-            raise HTTPException(
-                status_code=413,
-                detail="File size must not exceed 10 MB."
-            )
 
-        text = extract_text(content, file.filename)
-
-        if not text:
-            raise HTTPException(
-                status_code=400,
-                detail="No readable text found in document."
-            )
-
-        if chunk_strategy == "fixed":
-            chunks = fixed_size_chunking(text)
-        else:
-            chunks = recursive_chunking(text)
-
-        return {
-            "filename": file.filename,
-            "chunk_strategy": chunk_strategy,
-            "total_characters": len(text),
-            "total_chunks": len(chunks),
-            "chunks": chunks,
-        }
-
-    except HTTPException:
-        raise
-
-    except Exception as error:
-        raise HTTPException(
-            status_code=500,
-            detail=f"Document processing failed: {str(error)}"
-        ) from error
+@router.delete("/{document_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_document(
+    document_id: str,
+    container: Container = Depends(get_container),
+    db: AsyncSession = Depends(get_db),
+) -> Response:
+    await container.documents.delete(db, document_id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

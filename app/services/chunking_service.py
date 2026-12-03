@@ -1,3 +1,7 @@
+from typing import Literal
+
+ChunkStrategy = Literal["fixed", "recursive"]
+
 
 def fixed_size_chunking(
     text: str,
@@ -12,7 +16,7 @@ def fixed_size_chunking(
     if overlap < 0 or overlap >= chunk_size:
         raise ValueError("Overlap must be smaller than chunk size.")
 
-    chunks = []
+    chunks: list[str] = []
     start = 0
 
     while start < len(text):
@@ -51,7 +55,7 @@ def recursive_chunking(
             ]
 
         parts = content.split(separator)
-        chunks = []
+        chunks: list[str] = []
         current = ""
 
         for part in parts:
@@ -78,4 +82,23 @@ def recursive_chunking(
 
         return chunks
 
-    return split_text(text, 0)
+    return [chunk.strip() for chunk in split_text(text, 0) if chunk.strip()]
+
+
+def chunk_text(
+    text: str,
+    strategy: ChunkStrategy,
+    chunk_size: int,
+    overlap: int,
+) -> list[str]:
+    """Dispatch to the chunking strategy selected by the caller.
+
+    `overlap` only applies to the fixed-size strategy; the recursive
+    strategy relies on natural boundaries instead of a sliding window.
+    """
+
+    if strategy == "fixed":
+        return fixed_size_chunking(text, chunk_size, overlap)
+    if strategy == "recursive":
+        return recursive_chunking(text, chunk_size)
+    raise ValueError(f"Unknown chunking strategy: {strategy}")
