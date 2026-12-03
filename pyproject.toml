@@ -1,0 +1,21 @@
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
+filterwarnings = [
+    "ignore::DeprecationWarning",
+    "ignore:Payload indexes have no effect:UserWarning",
+]
+
+[tool.mypy]
+python_version = "3.14"
+strict = true
+plugins = ["pydantic.mypy"]
+exclude = ["venv"]
+
+[[tool.mypy.overrides]]
+module = ["pymupdf.*", "fakeredis.*"]
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+module = ["app.utils.file_extractor", "tests.test_ingestion_api"]
+disallow_untyped_calls = false
