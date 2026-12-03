@@ -89,7 +89,7 @@ class BookingService:
         reply = (
             f"Your interview is booked, {booking.name}. "
             f"We have you down for {booking.interview_date:%A, %d %B %Y} at "
-            f"{booking.interview_time:%H:%M}, and a confirmation will go to "
+            f"{booking.interview_time:%H:%M}. Your details are saved under "
             f"{booking.email}."
         )
         return BookingTurn(reply, booking)
