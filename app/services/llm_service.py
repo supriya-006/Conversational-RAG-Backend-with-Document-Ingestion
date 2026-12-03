@@ -1,9 +1,12 @@
+import logging
 from typing import Literal, Protocol, TypedDict, cast
 
 from openai import AsyncOpenAI, OpenAIError
 from openai.types.chat import ChatCompletionMessageParam
 
 from app.core.exceptions import UpstreamServiceError
+
+logger = logging.getLogger(__name__)
 
 
 class Message(TypedDict):
@@ -47,5 +50,6 @@ class OpenAIChatModel:
                     model=self._model, messages=payload, temperature=temperature
                 )
         except OpenAIError as error:
+            logger.error("OpenAI request failed: %s", error)
             raise UpstreamServiceError("The language model request failed.") from error
         return (response.choices[0].message.content or "").strip()
